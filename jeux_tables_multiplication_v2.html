@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>لعبة جداول الضرب</title>
+<style>
+  :root{
+    --bg:#fff7ed;
+    --card:#ffffff;
+    --text:#0f172a;
+    --muted:#64748b;
+    --primary:#f97316;   /* برتقالي مبهج */
+    --secondary:#22c55e; /* أخضر زاهي */
+    --tertiary:#3b82f6;  /* أزرق مشرق */
+    --accent:#e11d48;    /* قرمزي بهيج */
+    --chip:#fde68a;      /* أصفر لطيف */
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: "Segoe UI", Tahoma, Arial, system-ui;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #ffd1a1 0%, #fff0d9 40%, var(--bg) 100%);
+    color: var(--text);
+    min-height: 100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+  }
+  .container{
+    width:min(1200px, 100%);
+    display:grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap:16px;
+  }
+  .card{
+    background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.98));
+    border:2px solid rgba(15,23,42,.06);
+    border-radius:20px;
+    padding:16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.07);
+  }
+  .header{
+    grid-column:1/-1;
+    text-align:center;
+    background: linear-gradient(90deg, rgba(249,115,22,.12), rgba(34,197,94,.12), rgba(59,130,246,.12));
+  }
+  h1{
+    margin:0 0 4px;
+    font-size: clamp(24px, 4vw, 36px);
+  }
+  .sub{ color:var(--muted); font-size:14px; }
+  .grid{
+    display:grid; gap:16px;
+    grid-template-columns: 1fr;
+  }
+  .wheel-wrap{
+    position:relative;
+    aspect-ratio:1/1;
+    display:flex; align-items:center; justify-content:center;
+  }
+  canvas{
+    width:100%; height:auto; max-height:540px; display:block;
+    filter: drop-shadow(0 10px 22px rgba(0,0,0,.12));
+    border-radius:50%;
+  }
+  /* سهم علوي واضح */
+  .arrow{
+    position:absolute;
+    top:-6px; left:50%;
+    transform:translateX(-50%);
+    width:0; height:0;
+    border-left: 18px solid transparent;
+    border-right: 18px solid transparent;
+    border-bottom: 28px solid var(--accent);
+    filter: drop-shadow(0 5px 10px rgba(0,0,0,.25));
+  }
+  /* غطاء مركزي */
+  .hub{
+    position:absolute; width:80px; height:80px; border-radius:50%;
+    background: conic-gradient(from 0deg, #fff, #fde68a, #fff);
+    border:3px solid rgba(0,0,0,.12);
+    box-shadow: inset 0 2px 4px rgba(0,0,0,.15);
+  }
+  .controls{
+    display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; justify-content:center;
+  }
+  button, .btn{
+    border:none; border-radius:12px; padding:10px 14px; font-size:14px; cursor:pointer;
+    transition: transform .06s ease, box-shadow .2s ease;
+    color:white; background: var(--primary);
+    box-shadow: 0 6px 14px rgba(249,115,22,.35);
+  }
+  button.secondary{ background: var(--tertiary); box-shadow: 0 6px 14px rgba(59,130,246,.35); }
+  button.success{ background: var(--secondary); box-shadow: 0 6px 14px rgba(34,197,94,.35); }
+  button.ghost{
+    background: transparent; color: var(--text);
+    border:1px solid rgba(15,23,42,.15);
+    box-shadow:none;
+  }
+  button:active{ transform: translateY(1px); }
+  .result{ text-align:center; margin-top:8px; color:var(--muted); }
+  .student-chip{
+    display:inline-flex; align-items:center; gap:8px;
+    background: var(--chip);
+    color:#7c2d12;
+    padding:8px 12px; border-radius:999px; font-weight:700;
+    border:1px solid rgba(124,45,18,.25);
+  }
+  .right{ display:flex; flex-direction:column; gap:12px; }
+  .problem{
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+    min-height:210px; border-radius:16px;
+    background: linear-gradient(180deg, rgba(59,130,246,.10), rgba(34,197,94,.10));
+    border:2px dashed rgba(15,23,42,.10);
+  }
+  .p-label{ font-size:14px; color:var(--muted); }
+  .eq{ font-weight:900; font-size: clamp(32px, 7vw, 58px); letter-spacing:.5px; }
+  .answer{ font-size: clamp(20px, 4vw, 28px); color:#065f46; min-height:1.3em; }
+  .footer-note{ text-align:center; color:var(--muted); font-size:13px; }
+  /* لوحة النقاط */
+  .scores{
+    border-radius:16px; padding:12px; border:2px solid rgba(15,23,42,.08);
+    background: linear-gradient(180deg,#fff, #fffaf0);
+  }
+  .scores h3{ margin:0 0 8px; font-size:18px; }
+  .score-controls{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .scores-grid{
+    max-height:220px; overflow:auto; border:1px solid rgba(15,23,42,.08);
+    border-radius:12px; padding:6px; background:#fff;
+  }
+  .row{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap:6px; padding:6px; align-items:center; border-bottom:1px dashed rgba(15,23,42,.06); }
+  .row:nth-child(odd){ background:#fffdf2; }
+  .badge{ display:inline-block; padding:4px 8px; border-radius:999px; background:#e0f2fe; color:#075985; font-weight:700; }
+  .num{ font-weight:800; color:#7c2d12; }
+  .pts{ font-weight:800; color:#0f766e; }
+  .timer{
+    border-radius:16px; padding:12px; border:2px solid rgba(15,23,42,.08);
+    background: linear-gradient(180deg,#fff, #eef2ff);
+  }
+  .timer h3{ margin:0 0 8px; font-size:18px; }
+  .timer-display{
+    font-size: clamp(28px, 6vw, 46px);
+    font-weight:900; text-align:center;
+    color:#1d4ed8;
+  }
+  .timer.red{ color:#b91c1c; }
+  @media (max-width: 980px){
+    .container{ grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<main class="container">
+  <section class="card header">
+    <h1>لعبة جداول الضرب</h1>
+    <div class="sub">تصميم وإعداد: <strong>المثمر المصطفى</strong></div>
+  </section>
+
+  <!-- يسار: عجلة + أزرار -->
+  <section class="card">
+    <div class="wheel-wrap">
+      <div class="arrow" aria-hidden="true"></div>
+      <canvas id="wheel" width="820" height="820" aria-label="عجلة اختيار رقم الطالب"></canvas>
+      <div class="hub" aria-hidden="true"></div>
+    </div>
+    <div class="controls">
+      <button id="spinBtn">🎯 دوّر العجلة</button>
+      <button id="resetBtn" class="ghost">إعادة ضبط</button>
+    </div>
+    <div class="result" id="resultBox">اختر طالباً بالضغط على زر <b>دوّر العجلة</b>.</div>
+  </section>
+
+  <!-- يمين: مسألة + مؤقت + نقاط -->
+  <section class="grid">
+    <div class="card problem">
+      <div class="p-label">العملية الحالية</div>
+      <div class="eq" id="equation">— × — = ؟</div>
+      <div class="answer" id="answer"></div>
+      <div class="controls">
+        <button id="newOp" class="secondary">مسألة جديدة</button>
+        <button id="showAns" class="success">إظهار النتيجة</button>
+        <button id="hideAns" class="ghost">إخفاء</button>
+      </div>
+      <div class="result"><span class="badge">جداول: 0 → 9</span></div>
+    </div>
+
+    <div class="card timer">
+      <h3>المؤقت</h3>
+      <div class="controls" style="justify-content:flex-start">
+        <label>المدة (ثواني): <input type="number" id="dur" value="20" min="5" max="120" style="width:70px; padding:6px; border:1px solid #cbd5e1; border-radius:8px"></label>
+        <button id="startT" class="secondary">بدء</button>
+        <button id="stopT" class="ghost">إيقاف</button>
+        <button id="resetT" class="ghost">تصـفير</button>
+      </div>
+      <div id="time" class="timer-display">00:20</div>
+    </div>
+
+    <div class="card scores">
+      <h3>عداد النقاط لكل طالب</h3>
+      <div class="score-controls">
+        <button id="addPoint" class="success">✅ نقطة للطالب المحدد</button>
+        <button id="remPoint" class="ghost">➖ إنقاص نقطة</button>
+        <button id="resetScores" class="ghost">تصفير كل النقاط</button>
+      </div>
+      <div class="scores-grid" id="scoresGrid" aria-label="قائمة نقاط الطلاب"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+  // ======== Wheel Setup ========
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const size = canvas.width;
+  const radius = size/2;
+  const segments = 40;
+  const slice = (2*Math.PI)/segments;
+  const center = {x: radius, y: radius};
+
+  function segColor(i){
+    // ألوان مبهجة متناوبة
+    const palette = ['#f97316','#22c55e','#3b82f6','#e11d48','#f59e0b','#10b981','#60a5fa','#fb7185'];
+    return palette[i % palette.length];
+  }
+
+  function drawWheel(rotation=0){
+    ctx.clearRect(0,0,size,size);
+
+    // خلفية دائرية
+    const grd = ctx.createRadialGradient(radius,radius, radius*0.2, radius,radius, radius);
+    grd.addColorStop(0,'rgba(255,255,255,0.9)');
+    grd.addColorStop(1,'rgba(254,243,199,0.8)');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(radius, radius, radius-4, 0, Math.PI*2);
+    ctx.fill();
+
+    // الشرائح
+    for(let i=0;i<segments;i++){
+      const start = i*slice + rotation;
+      const end   = start + slice;
+
+      ctx.beginPath();
+      ctx.moveTo(center.x, center.y);
+      ctx.arc(center.x, center.y, radius-22, start, end);
+      ctx.closePath();
+      ctx.fillStyle = segColor(i);
+      ctx.fill();
+
+      // نص الرقم
+      const angle = start + slice/2;
+      const tx = center.x + Math.cos(angle)*(radius-120);
+      const ty = center.y + Math.sin(angle)*(radius-120);
+      ctx.save();
+      ctx.translate(tx,ty);
+      ctx.rotate(angle + Math.PI/2);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 24px Segoe UI, Tahoma';
+      const label = String(i+1);
+      const m = ctx.measureText(label).width;
+      ctx.fillText(label, -m/2, 8);
+      ctx.restore();
+    }
+
+    // حافة
+    ctx.beginPath();
+    ctx.arc(radius, radius, radius-22, 0, Math.PI*2);
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#0f172a20';
+    ctx.stroke();
+  }
+
+  drawWheel(0);
+
+  // ======== Spin Logic ========
+  const spinBtn = document.getElementById('spinBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const resultBox = document.getElementById('resultBox');
+
+  let isSpinning = false;
+  let currentRotation = 0;
+  let chosenIndex = null; // 0-based
+
+  function spin(){
+    if(isSpinning) return;
+    isSpinning = true;
+    resultBox.textContent = '...جاري الدوران';
+
+    const target = Math.floor(Math.random()*segments); // 0..39
+    chosenIndex = target;
+
+    // السهم في الأعلى يشير لزاوية -90deg (Math.PI/2)
+    const targetAngle = (Math.PI/2) - (target+0.5)*slice;
+    const extraTurns = 4 + Math.floor(Math.random()*3); // 4-6 دورات كاملة
+    const finalRotation = targetAngle + extraTurns*2*Math.PI;
+
+    const start = currentRotation;
+    const delta = finalRotation - start;
+
+    const duration = 3600; // ms
+    const startTime = performance.now();
+
+    function easeOutCubic(t){ return 1 - Math.pow(1 - t, 3); }
+
+    function frame(now){
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed/duration);
+      const eased = easeOutCubic(t);
+      const rot = start + delta*eased;
+      drawWheel(rot);
+      if(t < 1){
+        requestAnimationFrame(frame);
+      } else {
+        currentRotation = rot;
+        isSpinning = false;
+        const studentNo = target + 1;
+        resultBox.innerHTML = 'تم اختيار: <span class="student-chip">الطالب رقم ' + studentNo + '</span>';
+        // صوت الجرس + مسألة جديدة + بدء المؤقت
+        chime();
+        generateProblem();
+        hideAnswer();
+        startTimer();
+        highlightRow(studentNo);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  spinBtn.addEventListener('click', spin);
+  resetBtn.addEventListener('click', ()=>{
+    isSpinning = false;
+    currentRotation = 0;
+    chosenIndex = null;
+    drawWheel(0);
+    resultBox.innerHTML = 'اختر طالباً بالضغط على زر <b>دوّر العجلة</b>.';
+  });
+
+  // ======== Multiplication Problems (0–9) ========
+  const eqEl = document.getElementById('equation');
+  const ansEl = document.getElementById('answer');
+  const newOpBtn = document.getElementById('newOp');
+  const showBtn = document.getElementById('showAns');
+  const hideBtn = document.getElementById('hideAns');
+
+  let a=0,b=0;
+  function rand(n){ return Math.floor(Math.random()*n); }
+  function generateProblem(){
+    a = rand(10); b = rand(10);
+    eqEl.textContent = `${a} × ${b} = ؟`;
+    ansEl.textContent = '';
+  }
+  function showAnswer(){ ansEl.textContent = `النتيجة: ${a*b}`; }
+  function hideAnswer(){ ansEl.textContent = ''; }
+  newOpBtn.addEventListener('click', ()=>{ generateProblem(); hideAnswer(); startTimer(); });
+
+  showBtn.addEventListener('click', showAnswer);
+  hideBtn.addEventListener('click', hideAnswer);
+  generateProblem();
+
+  // ======== Scores (1..40) ========
+  const scores = new Array(40).fill(0);
+  const grid = document.getElementById('scoresGrid');
+  function renderScores(){
+    grid.innerHTML = '';
+    for(let i=1;i<=40;i++){
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.dataset.num = i;
+      row.innerHTML = `
+        <div><span class="num">#${i}</span></div>
+        <div>النقاط: <span class="pts" id="pts-${i}">${scores[i-1]}</span></div>
+        <div style="text-align:left">
+          <button class="btn success" data-add="${i}" title="إضافة نقطة">+1</button>
+          <button class="btn ghost" data-rem="${i}" title="إنقاص نقطة">-1</button>
+        </div>
+      `;
+      grid.appendChild(row);
+    }
+  }
+  function updatePts(i){
+    const el = document.getElementById('pts-'+i);
+    if(el) el.textContent = scores[i-1];
+  }
+  function highlightRow(i){
+    document.querySelectorAll('.row').forEach(r=> r.style.outline='none');
+    const r = grid.querySelector(`.row[data-num="${i}"]`);
+    if(r){
+      r.style.outline = '3px solid #22c55e';
+      r.scrollIntoView({behavior:'smooth', block:'nearest'});
+      setTimeout(()=>{ r.style.outline='none'; }, 1500);
+    }
+  }
+  grid.addEventListener('click', (e)=>{
+    const add = e.target.getAttribute('data-add');
+    const rem = e.target.getAttribute('data-rem');
+    if(add){
+      const i = parseInt(add,10);
+      scores[i-1]++;
+      updatePts(i);
+    } else if(rem){
+      const i = parseInt(rem,10);
+      scores[i-1] = Math.max(0, scores[i-1]-1);
+      updatePts(i);
+    }
+  });
+
+  const addPointBtn = document.getElementById('addPoint');
+  const remPointBtn = document.getElementById('remPoint');
+  const resetScoresBtn = document.getElementById('resetScores');
+  addPointBtn.addEventListener('click', ()=>{
+    if(chosenIndex !== null){
+      const i = chosenIndex + 1;
+      scores[i-1]++;
+      updatePts(i);
+      highlightRow(i);
+    }
+  });
+  remPointBtn.addEventListener('click', ()=>{
+    if(chosenIndex !== null){
+      const i = chosenIndex + 1;
+      scores[i-1] = Math.max(0, scores[i-1]-1);
+      updatePts(i);
+      highlightRow(i);
+    }
+  });
+  resetScoresBtn.addEventListener('click', ()=>{
+    for(let i=0;i<40;i++) scores[i]=0;
+    renderScores();
+  });
+  renderScores();
+
+  // ======== Timer + Chime ========
+  const durInput = document.getElementById('dur');
+  const timeEl = document.getElementById('time');
+  const startBtn = document.getElementById('startT');
+  const stopBtn = document.getElementById('stopT');
+  const resetBtnT = document.getElementById('resetT');
+  let remaining = parseInt(durInput.value,10);
+  let timerId = null;
+
+  function format(sec){
+    const m = String(Math.floor(sec/60)).padStart(2,'0');
+    const s = String(sec%60).padStart(2,'0');
+    return `${m}:${s}`;
+  }
+  function paint(){
+    timeEl.textContent = format(remaining);
+    timeEl.classList.toggle('red', remaining <= 5);
+  }
+  function startTimer(){
+    clearInterval(timerId);
+    remaining = parseInt(durInput.value,10)||20;
+    paint();
+    timerId = setInterval(()=>{
+      remaining--;
+      paint();
+      if(remaining <= 0){
+        clearInterval(timerId);
+        buzzEnd();
+      }
+    }, 1000);
+  }
+  function stopTimer(){ clearInterval(timerId); }
+  function resetTimer(){ clearInterval(timerId); remaining = parseInt(durInput.value,10)||20; paint(); }
+  startBtn.addEventListener('click', startTimer);
+  stopBtn.addEventListener('click', stopTimer);
+  resetBtnT.addEventListener('click', resetTimer);
+  paint();
+
+  // جرس قصير عند اختيار الطالب
+  function chime(){
+    try{
+      const ctxA = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctxA.createOscillator();
+      const g = ctxA.createGain();
+      o.type = 'sine';
+      o.frequency.value = 880; // لا
+      o.connect(g); g.connect(ctxA.destination);
+      o.start();
+      g.gain.setValueAtTime(0.0001, ctxA.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.6, ctxA.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctxA.currentTime + 0.25);
+      o.stop(ctxA.currentTime + 0.28);
+    }catch(e){/* تجاهل */}
+  }
+  // جرس نهاية المؤقت
+  function buzzEnd(){
+    try{
+      const ctxA = new (window.AudioContext || window.webkitAudioContext)();
+      const o1 = ctxA.createOscillator();
+      const o2 = ctxA.createOscillator();
+      const g = ctxA.createGain();
+      o1.type='square'; o2.type='sine';
+      o1.frequency.value=700; o2.frequency.value=550;
+      o1.connect(g); o2.connect(g); g.connect(ctxA.destination);
+      g.gain.setValueAtTime(0.0001, ctxA.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.7, ctxA.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctxA.currentTime + 0.5);
+      o1.start(); o2.start();
+      o1.stop(ctxA.currentTime + 0.52); o2.stop(ctxA.currentTime + 0.52);
+    }catch(e){/* تجاهل */}
+  }
+})();</script>
+</body>
+</html>
